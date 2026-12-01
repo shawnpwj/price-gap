@@ -420,6 +420,34 @@ export interface Data {
   gls: Map<string, any>; glsArr: any[]; cutoff: string; cutoffs: Record<number, string>;
 }
 
+// ── PENTHOUSES OUT OF THE AVERAGE (Shawn, 2026-12-01: "Take penthouses out.") ─────────────
+// A development's psf is the mean of its monthly resale means. A penthouse sale sits in that mean at
+// its strata psf, and its extra area (void, roof terrace, private roof) makes that psf read low while
+// the home is not worth less: Forett@Bukit Timah's November 3BR month was ONE sale, a penthouse at
+// $1,848 psf. penthouse-sales.json (scripts/penthouse-sales.mjs, off the REALIS unit-level pull) lists
+// them; each is taken out of its month's mean — in its bedroom bucket and in "All" — using that
+// month's sale count from quantum-history.json (same scope, same buckets, row for row). A month left
+// with no sale goes. This extends the 2026-07-24 guard that already kept the biggest penthouses out.
+// ON since Shawn approved the flip list, 2026-12-01 ("i approve them all"). PRICE_GAP_PENTHOUSES_IN=1
+// runs the engine with them kept in, for a before/after flip list (scripts/penthouse-sales.mjs diff).
+function withoutPenthouses(P: Record<string, any>): Record<string, any> {
+  if (process.env.PRICE_GAP_PENTHOUSES_IN === "1") return P;
+  let list: any[] = [], qh: Record<string, any> = {};
+  try {
+    list = JSON.parse(readFileSync(path.join(ROOT, "penthouse-sales.json"), "utf8")).sales;
+    qh = JSON.parse(readFileSync(D("quantum-history.json"), "utf8")).projects;
+  } catch { return P; }
+  const n = new Map<string, number>();
+  for (const s of list) for (const b of [s.b, "All"]) {
+    if (!b) continue;
+    const row = P[s.p]?.[b], m = row?.[s.ym]; if (m == null) continue;
+    const k = `${s.p}|${b}|${s.ym}`, c = n.get(k) ?? qh[s.p]?.[b]?.[s.ym]?.[2]; if (!c) continue;
+    if (c <= 1) { delete row[s.ym]; n.set(k, 0); continue; }
+    row[s.ym] = (m * c - s.psf) / (c - 1); n.set(k, c - 1);
+  }
+  return P;
+}
+
 export async function loadData(): Promise<Data> {
   const [dsiRaw, psfRaw, baseRaw, mixRaw, mrtRaw, detailRaw, glsRaw, overrideRaw, unitsRaw] = await Promise.all([
     fs.readFile(D("dsi-index.json"), "utf8"),
@@ -456,7 +484,7 @@ export async function loadData(): Promise<Data> {
   return {
     dsi,
     byName: new Map(dsi.filter((p) => p.lat).map((p) => [p.project.toUpperCase().trim(), p])),
-    psfHist: JSON.parse(psfRaw).projects,
+    psfHist: withoutPenthouses(JSON.parse(psfRaw).projects),
     base: JSON.parse(baseRaw).projects,
     mix: JSON.parse(mixRaw).developments,
     units: unitsOfRecord,

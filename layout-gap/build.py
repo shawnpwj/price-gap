@@ -156,12 +156,19 @@ def _calibration():
                  if not g.get('thin') and isinstance(g.get('pct'),(int,float)) and isinstance(g.get('min_left'),(int,float))],
                 key=lambda g:-g['minLeft'])
     cut=next((c for c in integ['cuts'] if c.get('headline')), integ['cuts'][-1])
+    # Extra penthouse area (void / roof terrace / private roof): RESALE, placebo-corrected — what a resale
+    # buyer pays per sqft of area the floor plate never gained, as a multiple of the home's own psf.
+    # calibration README §13; the page's "Penthouse extra area" size chip (Shawn, 2026-12-01).
+    vd=_cal('void-pairs.json'); vc=vd['resale']['corrected']; vm=vd['meta']
+    void=dict(ratio=vc['ratio'], lo=vc['lo'], hi=vc['hi'], pairs=vc['pairs'], devs=vc['devs'],
+              band=vm['extra_band'], generated=vm.get('generated'))
     return dict(
         lease=dict(bound=lease['bound'], pre=lease['pre'], post=lease['post']),
         ageFH=dict(bound=age['bound'], pre=age['pre'], post=age['post']),
         tenure=dict(headline=ten['headline']['percent']['p'], grad=grad, aged=aged, buildYears=ten.get('construction_years', 4)),
         mrt=dict(nearM=mrt['near_m'], farM=mrt['far_m'], bands={b['key']: round(b['adj']) for b in mrt['bands']}),
         integrated=round(cut['pct']/100, 4),
+        void=void,
         harmonisation=0.07, harmonisationFrom=2023,   # engine.ts: not measured, same in both sets
         # Plans filed before Jun-2023 although the lease starts later (Chuan Park et al.) — the same
         # list engine.ts reads, so both pages call a development pre/post-harmonised the same way.

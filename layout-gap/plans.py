@@ -119,6 +119,10 @@ def export(only=None):
                 'bed': v.get('beds'), 'bath': v.get('baths'),
                 'wc': int(v.get('wc') or 0), 'study': 1 if v.get('study') else 0,
                 'cls': v.get('class'), 'type': v.get('marketed_type'),
+                # Shawn, 2026-12-04: the page left Yard blank on every schedule plan ("a yard is never
+                # printed"), so a C2b with a yard read as "one more yard" against it. The read has them.
+                'hs': (1 if v['household_shelter'] else 0) if 'household_shelter' in v else None,
+                'yard': (1 if v['yard'] else 0) if 'yard' in v else None,
                 # rooms read by eye off the drawing, or still the OCR draft
                 'eye': bool(v.get('class_read') or v.get('class_ruling') or v.get('rooms_read')),
                 'img': img}
